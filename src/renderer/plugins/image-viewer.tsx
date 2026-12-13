@@ -4,6 +4,7 @@ import { debounce } from 'lodash-es'
 import Viewer from 'viewerjs'
 import type { Plugin } from '@fe/context'
 import store from '@fe/support/store'
+import { isElectron, isWindows } from '@fe/support/env'
 import { getAttachmentURL } from '@fe/services/base'
 import { sleep } from '@fe/utils'
 import type { Doc } from '@fe/types'
@@ -89,6 +90,7 @@ export default {
         const viewer = new Viewer(ctx.view.getViewDom()!, {
           zIndex: 2.11e8,
           container: document.body,
+          className: isElectron && isWindows ? 'yn-image-viewer-windows-modal' : '',
           transition: false,
           toolbar: {
             zoomIn: 4,
@@ -138,6 +140,20 @@ export default {
     ctx.theme.addStyles(`
       body .viewer-backdrop {
         background: rgba(var(--g-color-90-rgb), 0.98);
+      }
+
+      /* Keep the image close button outside Electron's native window controls. */
+      .yn-image-viewer-windows-modal > .viewer-button {
+        top: calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 30px) + 8px);
+        right: 8px;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+      }
+
+      .yn-image-viewer-windows-modal > .viewer-button::before {
+        position: static;
       }
 
       body .viewer-title {
