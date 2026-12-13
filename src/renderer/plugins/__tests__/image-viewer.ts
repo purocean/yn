@@ -1,5 +1,7 @@
 const mocks = vi.hoisted(() => ({
   currentFile: null as any,
+  isElectron: false,
+  isWindows: false,
   getAttachmentURL: vi.fn((doc: any) => `/attachment/${doc.name}`),
   sleep: vi.fn(() => Promise.resolve()),
   viewerInstances: [] as any[],
@@ -28,6 +30,11 @@ vi.mock('viewerjs', () => ({
 
 vi.mock('@fe/context', () => ({
   Plugin: class {},
+}))
+
+vi.mock('@fe/support/env', () => ({
+  get isElectron () { return mocks.isElectron },
+  get isWindows () { return mocks.isWindows },
 }))
 
 vi.mock('@fe/support/store', () => ({
@@ -78,6 +85,8 @@ describe('image-viewer plugin', () => {
   beforeEach(() => {
     vi.useRealTimers()
     mocks.currentFile = null
+    mocks.isElectron = false
+    mocks.isWindows = false
     mocks.getAttachmentURL.mockClear()
     mocks.sleep.mockClear()
     mocks.viewerInstances.length = 0
@@ -135,8 +144,27 @@ describe('image-viewer plugin', () => {
     expect(viewer.update).toHaveBeenCalled()
   })
 
+  test.each([
+    [true, true, 'yn-image-viewer-windows-modal'],
+    [true, false, ''],
+    [false, true, ''],
+  ])('scopes the preview close button offset (Electron: %s, Windows: %s)', async (electron, windows, className) => {
+    vi.useFakeTimers()
+    mocks.isElectron = electron
+    mocks.isWindows = windows
+    const ctx = createCtx()
+
+    imageViewer.register(ctx)
+    ctx._hooks.get('VIEW_MOUNTED')()
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(mocks.viewerInstances[0].options.className).toBe(className)
+  })
+
   test('custom editor component creates and cleans an inline viewer for current image files', async () => {
     const ctx = createCtx()
+    mocks.isElectron = true
+    mocks.isWindows = true
     mocks.currentFile = { name: 'diagram.svg', path: '/diagram.svg' }
     imageViewer.register(ctx)
     const component = ctx.editor.registerCustomEditor.mock.calls[0][0].component
@@ -147,6 +175,8 @@ describe('image-viewer plugin', () => {
 
     const viewer = mocks.viewerInstances[0]
     expect(viewer.options.inline).toBe(true)
+    expect(viewer.options.button).toBe(false)
+    expect(viewer.options.className).toBeUndefined()
     expect(viewer.options.navbar).toBe(false)
     expect(viewer.options.url()).toBe('/attachment/diagram.svg')
 
